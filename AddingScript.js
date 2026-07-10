@@ -2,8 +2,28 @@ var debounceTimers = {}
 var assignTimers = {}
 var memoryDone = {}
 
-var TARGET_COLUMN_ID = 'b0e1d5a4-5949-49b7-b501-005a8f430ed2'
-var RESPONSIBLE_USER_ID = '67890e0a-3010-43e4-9cc2-66363622013a'
+var TARGET_COLUMN_ID = 'b0e1d5a4-5949-49b7-b501-005a8f430ed2' //id колонки куда задачи записываются
+var RESPONSIBLE_USER_IDS = [
+  '67890e0a-3010-43e4-9cc2-66363622013a'
+  // второй id
+  // третий id
+]
+
+function getResponsibleUsers() {
+  var users = []
+  for (var i = 0; i < RESPONSIBLE_USER_IDS.length; i++) {
+    var user = Users.get(RESPONSIBLE_USER_IDS[i])
+    if (user) users.push(user)
+  }
+  return users
+}
+
+function areAllResponsibleAssigned(task, users) {
+  for (var i = 0; i < users.length; i++) {
+    if (!Users.isUserAssigned(users[i], task)) return false
+  }
+  return users.length > 0
+}
 
 function simpleHash(text) {
   var hash = 0
@@ -25,17 +45,19 @@ function assignResponsible(task) {
   var data = task.getData() || {}
   if (data.responsibleAssigned) return
 
-  var user = Users.get(RESPONSIBLE_USER_ID)
-  if (!user) return
+  var users = getResponsibleUsers()
+  if (users.length === 0) return
 
-  if (Users.isUserAssigned(user, task)) {
+  if (areAllResponsibleAssigned(task, users)) {
     data.responsibleAssigned = true
     task.setData(data)
     return
   }
 
-  Users.assignUser(user, task)
-  Users.addToChat(user, task)
+  Users.assignUser(users, task)
+  for (var i = 0; i < users.length; i++) {
+    Users.addToChat(users[i], task)
+  }
 
   data.responsibleAssigned = true
   task.setData(data)
