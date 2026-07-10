@@ -1,4 +1,5 @@
 var debounceTimers = {}
+var assignTimers = {}
 var memoryDone = {}
 
 var TARGET_COLUMN_ID = 'b0e1d5a4-5949-49b7-b501-005a8f430ed2'
@@ -21,25 +22,39 @@ function assignResponsible(task) {
   if (task.type !== 'Task') return
   if (!isInTargetColumn(task)) return
 
+  var data = task.getData() || {}
+  if (data.responsibleAssigned) return
+
   var user = Users.get(RESPONSIBLE_USER_ID)
   if (!user) return
-  if (Users.isUserAssigned(user, task)) return
+
+  if (Users.isUserAssigned(user, task)) {
+    data.responsibleAssigned = true
+    task.setData(data)
+    return
+  }
 
   Users.assignUser(user, task)
   Users.addToChat(user, task)
+
+  data.responsibleAssigned = true
+  task.setData(data)
 }
 
-function assignResponsibleWithDelay(taskId) {
-  setTimeout(function () {
+function scheduleAssign(taskId) {
+  if (assignTimers[taskId]) {
+    clearTimeout(assignTimers[taskId])
+  }
+
+  assignTimers[taskId] = setTimeout(function () {
     var freshTask = Items.get(taskId)
-    if (!freshTask) return
-    assignResponsible(freshTask)
+    if (freshTask) assignResponsible(freshTask)
+    delete assignTimers[taskId]
   }, 500)
 }
 
 function copyDescriptionToChat(task) {
   if (task.type !== 'Task') return
-
   if (!isInTargetColumn(task)) return
 
   var description = Chat.getDescription(task)
@@ -54,21 +69,26 @@ function copyDescriptionToChat(task) {
   if (data.descriptionChatHash === hash) return
 
   memoryDone[taskId] = hash
+  data.descriptionChatHash = hash
+  task.setData(data)
 
   Chat.postMessage(task, '', description)
-  task.setData({ descriptionChatHash: hash })
 }
 
 Items.onAdd = function (task) {
   if (task.type !== 'Task') return
-  assignResponsibleWithDelay(task.id)
+  scheduleAssign(task.id)
 }
 
 Items.onUpdate = function (task) {
   if (task.type !== 'Task') return
 
   var taskId = task.id
-  assignResponsibleWithDelay(taskId)
+  var data = task.getData() || {}
+
+  if (!data.responsibleAssigned) {
+    scheduleAssign(taskId)
+  }
 
   if (debounceTimers[taskId]) {
     clearTimeout(debounceTimers[taskId])
@@ -76,10 +96,7 @@ Items.onUpdate = function (task) {
 
   debounceTimers[taskId] = setTimeout(function () {
     var freshTask = Items.get(taskId)
-    if (freshTask) {
-      assignResponsible(freshTask)
-      copyDescriptionToChat(freshTask)
-    }
+    if (freshTask) copyDescriptionToChat(freshTask)
     delete debounceTimers[taskId]
   }, 3000)
 }
