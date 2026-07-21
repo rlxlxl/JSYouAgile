@@ -2,12 +2,69 @@ var debounceTimers = {}
 var assignTimers = {}
 var memoryDone = {}
 
-var TARGET_COLUMN_ID = 'b0e1d5a4-5949-49b7-b501-005a8f430ed2' //id колонки куда задачи записываются
+var TARGET_COLUMN_ID = 'ebda9688-e761-43af-b923-940cc5158821' //id колонки куда задачи записываются
 var RESPONSIBLE_USER_IDS = [
   '67890e0a-3010-43e4-9cc2-66363622013a'
   // второй id
   // третий id
 ]
+
+var FIELD_LABELS = {
+  phone: 'Номер телефона',
+  telegram: 'Ник в Telegram',
+  email: 'Адрес электронной почты',
+  faculty: 'Факультет',
+  group: 'Группа/Направление',
+  course: 'Курс обучения',
+  desiredDirection: 'Желаемое направление разработки/обучения',
+  activityType: 'Вид деятельности',
+  skills: 'Навыки',
+  experience: 'Опыт работы/участия в проектах',
+  source: 'Откуда узнали'
+}
+
+function formatFormDescription(raw) {
+  if (!raw || raw.trim() === '') return ''
+
+  var text = raw.trim()
+  var parsed
+
+  try {
+    parsed = JSON.parse(text)
+  } catch (e) {
+    return text
+  }
+
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    return text
+  }
+
+  var lines = []
+  var knownKeys = Object.keys(FIELD_LABELS)
+  var used = {}
+
+  for (var i = 0; i < knownKeys.length; i++) {
+    var key = knownKeys[i]
+    var value = parsed[key]
+    if (value === undefined || value === null) continue
+    value = String(value).trim()
+    if (value === '') continue
+    lines.push(FIELD_LABELS[key] + ': ' + value)
+    used[key] = true
+  }
+
+  for (var k in parsed) {
+    if (!Object.prototype.hasOwnProperty.call(parsed, k)) continue
+    if (used[k]) continue
+    var v = parsed[k]
+    if (v === undefined || v === null) continue
+    v = String(v).trim()
+    if (v === '') continue
+    lines.push(k + ': ' + v)
+  }
+
+  return lines.length > 0 ? lines.join('<br><br>') : text
+}
 
 function getResponsibleUsers() {
   var users = []
@@ -79,8 +136,15 @@ function copyDescriptionToChat(task) {
   if (task.type !== 'Task') return
   if (!isInTargetColumn(task)) return
 
-  var description = Chat.getDescription(task)
-  if (!description || description.trim() === '') return
+  var raw = Chat.getDescription(task)
+  if (!raw || raw.trim() === '') return
+
+  var description = formatFormDescription(raw)
+  if (!description) return
+
+  if (description !== raw) {
+    Chat.setDescription(task, description)
+  }
 
   var taskId = task.id
   var hash = simpleHash(description)
