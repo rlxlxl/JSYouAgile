@@ -95,7 +95,7 @@ function openConfigPopup() {
   root.style = {
     display: 'flex',
     flexDirection: 'column',
-    gap: '16px',
+    gap: '20px',
     maxHeight: '70vh',
     overflowY: 'auto'
   }
